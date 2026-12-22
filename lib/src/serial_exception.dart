@@ -60,7 +60,8 @@ class SerialException implements Exception {
     if (error == null) {
       // An unknown code is itself the clue (a channel error, an engine that
       // went away), so it stays in the message.
-      return SerialException(SerialError.io, '$code: $message');
+      return SerialException(
+          SerialError.io, message == null ? code : '$code: $message');
     }
     return SerialException(error, message, details is int ? details : null);
   }
@@ -92,5 +93,9 @@ class SerialException implements Exception {
   final int? bytesWritten;
 
   @override
-  String toString() => 'SerialException(${error.name}: $message)';
+  String toString() {
+    final reason = message == null ? '' : ': $message';
+    final written = bytesWritten == null ? '' : ', $bytesWritten bytes written';
+    return 'SerialException(${error.name}$reason$written)';
+  }
 }

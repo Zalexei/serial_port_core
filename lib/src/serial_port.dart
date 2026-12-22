@@ -41,12 +41,16 @@ abstract class SerialPort {
 /// Serial.println).
 extension SerialPortText on SerialPort {
   /// [input] decoded and split into lines; "\n", "\r\n" and "\r" all end a
-  /// line, and bytes that are not valid UTF-8 become U+FFFD instead of
-  /// failing the stream. Listens to [input], so use one or the other.
+  /// line, and bytes that are not valid UTF-8 (or ASCII, with [ascii]) become
+  /// U+FFFD instead of failing the stream. Listens to [input], so use one or the other.
   Stream<String> lines({Encoding encoding = utf8}) {
-    final decoder = encoding is Utf8Codec
-        ? const Utf8Decoder(allowMalformed: true)
-        : encoding.decoder;
+    // Line noise is normal on a serial link; one bad byte must not end the
+    // stream.
+    final decoder = switch (encoding) {
+      Utf8Codec() => const Utf8Decoder(allowMalformed: true),
+      AsciiCodec() => const AsciiDecoder(allowInvalid: true),
+      _ => encoding.decoder,
+    };
     return const LineSplitter().bind(decoder.bind(input));
   }
 

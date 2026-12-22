@@ -53,6 +53,20 @@ void main() {
     expect(await lines, ['café']);
   });
 
+  test('lines(encoding: ascii) survives bad bytes', () async {
+    final port = _FakePort();
+    final lines = port.lines(encoding: ascii).toList();
+
+    port
+      ..receive([0xff, 0x4f])
+      ..receive([0x4b, 0x80, 0x0d])
+      ..receive([0x0a, 0xc3])
+      ..receive('OK\r\n'.codeUnits);
+    await port.close();
+
+    expect(await lines, ['\u{fffd}OK\u{fffd}', '\u{fffd}OK']);
+  });
+
   test('writeText encodes UTF-8', () async {
     final port = _FakePort();
 
@@ -104,5 +118,21 @@ void main() {
   test('toString names the error', () {
     expect(const SerialException(SerialError.busy, 'open elsewhere').toString(),
         'SerialException(busy: open elsewhere)');
+  });
+
+  test('toString leaves out a missing message', () {
+    expect(const SerialException(SerialError.busy).toString(),
+        'SerialException(busy)');
+  });
+
+  test('toString tells how much was written before a timeout', () {
+    expect(const SerialException(SerialError.timeout, 'slow', 4096).toString(),
+        'SerialException(timeout: slow, 4096 bytes written)');
+    expect(const SerialException(SerialError.timeout, null, 0).toString(),
+        'SerialException(timeout, 0 bytes written)');
+  });
+
+  test('an unknown code without a message stands alone', () {
+    expect(SerialException.fromCode('channel-error').message, 'channel-error');
   });
 }
